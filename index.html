@@ -10190,6 +10190,18 @@ function isRunningAsPwa(){
          window.navigator.standalone === true;
 }
 
+// The open app window holds this lock; the Chrome tab checks it to avoid a second copy.
+const APP_OPEN_LOCK = 'jas_app_window_open';
+let installedAppAlreadyOpen = false;
+if (isRunningAsPwa()) navigator.locks?.request(APP_OPEN_LOCK, () => new Promise(() => {}));
+async function refreshAppOpenState(){
+  try {
+    const { held = [] } = await navigator.locks.query();
+    installedAppAlreadyOpen = held.some(lock => lock.name === APP_OPEN_LOCK);
+  } catch (e) { installedAppAlreadyOpen = false; }
+}
+window.addEventListener('focus', () => { if (!isRunningAsPwa()) refreshAppOpenState(); });
+
 async function closePwaEntryModal(){
   if (!el.pwaEntryModalOverlay || !pwaEntryModalVisible) return;
   pwaEntryModalVisible = false;
@@ -10204,6 +10216,14 @@ function isOfflineNow(){
   return !navigator.onLine ||
          offlineStartup ||
          (el.offlineScreen && !el.offlineScreen.classList.contains('hide'));
+}
+
+const isAndroidDevice = () => /Android/i.test(navigator.userAgent);
+
+// Android intent link: hands the page to the installed app (like a WhatsApp link).
+function buildAndroidOpenAppUrl(){
+  const u = new URL(window.location.href);
+  return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${u.protocol.slice(0, -1)};action=android.intent.action.VIEW;end`;
 }
 
 function showPwaEntryModal(mode){
@@ -10222,6 +10242,7 @@ function showPwaEntryModal(mode){
     ? '<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open App'
     : '<i class="fa-solid fa-download" aria-hidden="true"></i> Install App';
   el.btnPwaEntryAction.dataset.mode = isOpenMode ? 'open' : 'install';
+  if (isOpenMode) refreshAppOpenState();
 
   if (isOpenMode) {
     // target="_blank" is required here, not optional: on Android, an
@@ -10231,8 +10252,13 @@ function showPwaEntryModal(mode){
     // does). A same-tab navigation stays inside Chrome's existing
     // process and never reaches the OS intent resolver, so it just
     // reloads the page instead of handing off to the app.
-    el.btnPwaEntryAction.href = window.location.href;
-    el.btnPwaEntryAction.target = '_blank';
+    if (isAndroidDevice()) {
+      el.btnPwaEntryAction.href = buildAndroidOpenAppUrl();
+      el.btnPwaEntryAction.removeAttribute('target');
+    } else {
+      el.btnPwaEntryAction.href = window.location.href;
+      el.btnPwaEntryAction.target = '_blank';
+    }
     // No rel="noopener" here on purpose: Chromium ties window.close()
     // permission on a target=_blank tab to it still having an opener
     // relationship. noopener severs that link and silently blocks the
@@ -10325,6 +10351,11 @@ async function preparePwaEntry(){
 async function handlePwaEntryAction(event){
   const mode = el.btnPwaEntryAction?.dataset.mode;
   if (mode === 'open') {
+    if (installedAppAlreadyOpen) {
+      event?.preventDefault();
+      showToast('The app is already open. Switch to it from your recent apps or taskbar.', 'info', 6000);
+      return;
+    }
     // Keep normal anchor navigation for the installed-app handoff.
     // window.close() is only permitted by the browser when this tab
     let closeAttempted = false;
@@ -10348,6 +10379,12 @@ async function handlePwaEntryAction(event){
     window.addEventListener('blur', attemptSelfClose);
     document.addEventListener('visibilitychange', onVisibilityChange);
     const fallbackTimer = setTimeout(cleanup, 5000);
+    // Still on this page after 2.5s means the hand-off failed.
+    if (isAndroidDevice()) {
+      setTimeout(() => {
+        if (document.visibilityState === 'visible') showToast('Could not open the app automatically. Please open it from your home screen or app drawer.', 'warning', 8000);
+      }, 2500);
+    }
     return;
   }
 
