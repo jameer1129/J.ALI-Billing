@@ -245,11 +245,10 @@
     const ST={preparing:['#fd4449','#d92f3a'],ready:['#2f8cff','#1644cb'],connecting:['#14e6f0','#0cc0db'],listening:['#19e6a0','#00c788'],thinking:['#b14dff','#7b1fee'],speaking:['#2f8cff','#1c66fb'],muted:['#ffc300','#ffbe04'],error:['#f73140','#c92836']};
     const OA={connecting:'jvB 1.4s ease-in-out infinite',listening:'jvL 1.8s ease-in-out infinite',thinking:'jvB 1s ease-in-out infinite',speaking:'jvS .55s ease-in-out infinite alternate',muted:'jvB 2s ease-in-out infinite'};
     const style=document.createElement('style');style.textContent=`
-.jv-wrap{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:99;display:flex;align-items:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .26s,visibility .26s,transform .26s cubic-bezier(.2,.8,.2,1);}
-.jv-wrap.show{opacity:1;visibility:visible;pointer-events:auto}
-.jv-wrap:not(.show){transform:translateY(-50%) translateX(16px) scale(.72)}
+.jv-wrap{position:absolute;right:0;top:50%;width:60px;height:60px;margin-top:-30px;display:flex;align-items:center;opacity:0;visibility:hidden;pointer-events:none;scale:.55;transition:opacity .35s ease,scale .6s cubic-bezier(.22,.8,.25,1),visibility 0s .6s}
+.jv-wrap.show{opacity:1;visibility:visible;pointer-events:auto;scale:1;transition-delay:.2s,.15s,0s}
 .jv-orb,.jv-mute,.jv-end{display:grid;place-items:center;flex:none;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;color:#fff}
-.jv-orb{width:52px;height:52px;position:relative;padding:0;border:1.5px solid var(--ac);background:radial-gradient(circle at 30% 24%,color-mix(in srgb,var(--ac) 68%,#171d28),color-mix(in srgb,var(--c2) 73%,#080c13) 55%,color-mix(in srgb,var(--c2) 64%,#02050a));box-shadow:0 4px 23px 1px color-mix(in srgb,var(--c2) 35%,transparent),inset 0 1px 2px #ffffff12,inset 0 -6px 12px #0008}
+.jv-orb{width:60px;height:60px;position:relative;padding:0;border:1.5px solid var(--ac);background:radial-gradient(circle at 30% 24%,color-mix(in srgb,var(--ac) 68%,#171d28),color-mix(in srgb,var(--c2) 73%,#080c13) 55%,color-mix(in srgb,var(--c2) 64%,#02050a));box-shadow:0 4px 23px 1px color-mix(in srgb,var(--c2) 35%,transparent),inset 0 1px 2px #ffffff12,inset 0 -6px 12px #0008}
 .jv-orb:before,.jv-orb:after{content:'';position:absolute;inset:-5px;border:2px solid var(--c2);border-radius:50%;opacity:0;pointer-events:none;z-index:-1}
 .jv-question{display:none;position:absolute;right:-3px;top:-15px;z-index:2;color:var(--ac);font-weight:800;text-shadow:0 0 7px color-mix(in srgb,var(--ac) 70%,transparent);pointer-events:none}
 [data-f=thinking] .jv-question{display:block}
@@ -265,8 +264,8 @@
 .jv-mute{border:1px solid var(--line,#cbd5e1);background:var(--surface,#334155);color:var(--text,#fff)}
 .jv-mute[aria-pressed=true]{background:#64748b;color:#fff;border-color:#94a3b8}
 .jv-end{border:1px solid #fecaca;background:linear-gradient(145deg,#ef4444,#b91c1c);box-shadow:0 4px 13px #dc26264d}
-.jv-wrap.jv-active{left:50%;right:auto;top:auto;bottom:calc(120px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);gap:30px}
-.jv-wrap.jv-active:not(.show){transform:translateX(-50%) translateY(12px) scale(.72)}
+.jv-wrap.jv-active{position:fixed;width:auto;height:auto;margin-top:0;left:50%;right:auto;top:auto;bottom:calc(120px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);gap:30px;transition:opacity .35s ease,visibility 0s}
+.jv-wrap.jv-active:not(.show){scale:.72}
 .jv-active .jv-orb{width:72px;height:72px}
 .jv-active .jv-mute,.jv-active .jv-end{display:grid}
 /* orb rings */
@@ -276,7 +275,14 @@
 [data-f=listening] .jv-orb:before,[data-f=listening] .jv-orb:after,[data-f=speaking] .jv-orb:before,[data-f=speaking] .jv-orb:after{animation:jvRip 2s cubic-bezier(.16,1,.3,1) infinite}
 [data-f=listening] .jv-orb:after,[data-f=speaking] .jv-orb:after{animation-delay:.7s}
 [data-f=muted] .jv-orb:after{animation:jvRip 2s ease-out infinite}
-.jv-ready-animation[data-f=ready] .jv-orb{animation:jvBnCompact .65s cubic-bezier(.22,.8,.25,1) .3s both}
+/* ready = slowly rotating blue / cyan / violet / pink ring */
+@property --jv-a{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes jvRing{to{--jv-a:360deg}}
+.jv-wrap:not(.jv-active)[data-f=ready] .jv-orb{border:2.5px solid transparent;background:radial-gradient(circle at 30% 24%,#26324d,#0a0f1c 70%) padding-box,conic-gradient(from var(--jv-a),#2f8cff,#14e6f0,#7b4dff,#ff3fd0,#2f8cff) border-box;box-shadow:0 0 14px rgba(47,140,255,.45),0 0 24px rgba(255,63,208,.28);animation:jvRing 4.5s linear infinite}
+/* ready: soft swirling colour wash behind the robot, turning with the ring */
+.jv-in svg{position:relative}
+.jv-wrap:not(.jv-active)[data-f=ready] .jv-in:before{content:"";position:absolute;inset:-25%;border-radius:50%;background:radial-gradient(circle at 30% 30%,#2f8cff66,transparent 55%),radial-gradient(circle at 72% 68%,#ff3fd052,transparent 55%),radial-gradient(circle at 72% 24%,#7b4dff5c,transparent 50%),radial-gradient(circle at 28% 76%,#14e6f040,transparent 50%),#060914;animation:jvSpin 7s linear infinite}
+.jv-ready-animation[data-f=ready] .jv-orb{animation:jvBnCompact .65s cubic-bezier(.22,.8,.25,1) .3s both,jvRing 4.5s linear infinite}
 .jv-ready-animation[data-f=ready] .jv-orb:before{border-color:#60a5fa;animation:jvRg .3s ease-out forwards}
 /* robot: your reference face animation on the new artwork */
 .f{display:none}
@@ -353,12 +359,12 @@
 @keyframes jvVis{0%,100%{transform:scale(.92,.35)}18%{transform:scale(1,.8)}34%{transform:scale(.95,.5)}49%{transform:scale(1.04,1)}64%{transform:scale(.9,.28)}81%{transform:scale(1,.73)}}
 @media(min-width:641px){.jv-wrap.jv-active{bottom:135px}}
 .jv-paused *,.jv-paused .jv-orb:before,.jv-paused .jv-orb:after{animation-play-state:paused!important}
-@media(prefers-reduced-motion:reduce){.jv-wrap *,.jv-orb:before,.jv-orb:after{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.jv-wrap *,.jv-orb:before,.jv-orb:after,.jv-in:before{animation:none!important}}
 `+Object.entries(ST).map(([k,v])=>`[data-f=${k}]{--ac:${v[0]};--c2:${v[1]}}[data-f=${k}] .f-${k}{display:inline}`+(OA[k]?`[data-f=${k}] .jv-orb{animation:${OA[k]}}`:'')+(HA[k]?`[data-f=${k}] .hd{animation:${HA[k]} ease-in-out infinite}`:'')).join('');
     document.head.appendChild(style);
     const wrap=document.createElement('div');wrap.className='jv-wrap';wrap.dataset.s='idle';wrap.dataset.token='waiting';wrap.dataset.f='preparing';
     wrap.innerHTML='<button type="button" class="jv-mute" aria-label="Mute microphone" aria-pressed="false" title="Mute microphone"><i class="fa-solid fa-microphone" aria-hidden="true"></i></button><button type="button" class="jv-orb" aria-label="Start voice assistant"><span class="jv-question" aria-hidden="true">?</span><span class="jv-in" aria-hidden="true">'+ROBOT+'</span></button><button type="button" class="jv-end" aria-label="End voice conversation" title="End conversation"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button><div class="jv-state" role="status" aria-live="off"><i class="jv-state-icon fa-solid fa-link" aria-hidden="true"></i><span class="jv-state-label" style="font-size:12px">Connecting</span><span class="jv-state-dots" aria-hidden="true"><b></b><b></b><b></b></span></div>';
-    document.body.appendChild(wrap);
+    (document.getElementById('navDock')||document.body).appendChild(wrap);
     ui={sheet:wrap,orb:wrap.querySelector('.jv-orb'),mute:wrap.querySelector('.jv-mute'),end:wrap.querySelector('.jv-end')};
     const picker = document.createElement('div');
     picker.id = 'jv-voices';
@@ -528,7 +534,7 @@
       ui.sheet.dataset.s=s;
     }
     updateVoiceStatusLabel(ui.sheet.dataset.s);
-    ui.sheet.classList.toggle('jv-active',!!(active||starting));
+    setActiveLayout(!!(active||starting));
     ui.mute.querySelector('i').className='fa-solid '+(muted?'fa-microphone-slash':'fa-microphone');
     ui.mute.setAttribute('aria-pressed',String(muted));
     ui.mute.setAttribute('aria-label',muted?'Unmute microphone':'Mute microphone');
@@ -536,6 +542,14 @@
     ui.orb.setAttribute('aria-label',active||starting?'Choose voice':'Start voice conversation');
     ui.orb.title=active||starting?'Choose voice':'Start voice assistant';
     paintTokenState();paintFace();
+  }
+  // Orb glides between its spot in the nav and the centre of the screen.
+  function setActiveLayout(on){
+    const w=ui.sheet;if(w.classList.contains('jv-active')===on)return;
+    const a=ui.orb.getBoundingClientRect();w.classList.toggle('jv-active',on);
+    if(!w.classList.contains('show')||document.hidden)return;
+    const b=ui.orb.getBoundingClientRect();
+    ui.orb.animate([{transform:`translate(${a.x-b.x+(a.width-b.width)/2}px,${a.y-b.y+(a.height-b.height)/2}px) scale(${a.width/b.width})`},{transform:'none'}],{duration:650,easing:'cubic-bezier(.22,.9,.3,1)'});
   }
   const curStatus=()=>ui.sheet.dataset.s;
   async function openSheet(){
@@ -1397,19 +1411,19 @@ if(this.n===2048){this.port.postMessage(this.b.slice(0));this.n=0}}return true}}
       { name: 'start_new_bill', description: 'Start a fresh blank New Bill. If the current bill has data, ask the user first and pass confirmed true.', parameters: O({ confirmed: B('User agreed to clear the current bill') }) },
       { name: 'reset_new_bill', description: 'Reset or clear New Bill EXACTLY like the app Reset button: reset customer, items, notes, service charge, invoice metadata and saved draft. Ask for confirmation if draft has data, then pass confirmed true. Do not simulate reset by emptying input fields.', parameters: O({ confirmed: B('User explicitly confirmed discarding the current New Bill') }) },
       { name: 'set_invoice_date', description: 'Set the date on the New Bill using YYYY-MM-DD.', parameters: O({date:S('YYYY-MM-DD date')},['date']) },
-      { name: 'set_customer', description: 'Set the customer name, address and/or mobile on the New Bill. Only pass what the user said.', parameters: O({ name: S('Customer name in English letters (write it in English even if spoken in Telugu or Hindi)'), address: S('Address in English letters (write it in English even if spoken in Telugu or Hindi)'), mobile: S('10 digit mobile number') }) },
-      { name: 'add_product', description: 'Add one item to the New Bill. Rate is required: ask if missing. You may write a short professional description if the user asks you to suggest or generate one.', parameters: O({ name: S('Product or service name, in English (translate it if spoken in Telugu or Hindi)'), quantity: S('Free text quantity, with or without a unit, as spoken: \"5\", \"2 liters\", \"5 boxes\", \"3 piece\". If the user does not mention quantity, omit it (defaults to \"1\"). If the user says no quantity or without quantity, pass an empty string \"\".'), rate: N('Price per unit in rupees'), description: S('Optional description, always in English'), serial: S('Optional serial number') }, ['name', 'rate']) },
-      { name: 'update_product', description: 'Change an item. Identify it by item_number (1-based) or name_match. Also use it to add or change a description.', parameters: O({ item_number: N('1-based position'), name_match: S('Part of the item name'), new_name: S('New name, in English (translate it if spoken in Telugu or Hindi)'), quantity: S('New quantity, free text with or without a unit, e.g. \"5\", \"2 liters\", \"3 piece\". To remove the quantity (leave it blank), pass an empty string \"\".'), rate: N('New rate'), description: S('New description, always in English'), serial: S('New serial') }) },
+      { name: 'set_customer', description: 'Set the customer name, address and/or mobile on the New Bill. Only pass what the user said.', parameters: O({ name: S('Customer name, in English letters'), address: S('Address, in English letters'), mobile: S('10 digit mobile number') }) },
+      { name: 'add_product', description: 'Add one item to the New Bill. Rate is required: ask if missing. You may write a short professional description if the user asks you to suggest or generate one.', parameters: O({ name: S('Product or service name'), quantity: S('Free text quantity, with or without a unit, as spoken: \"5\", \"2 liters\", \"5 boxes\", \"3 piece\". If the user does not mention quantity, omit it (defaults to \"1\"). If the user says no quantity or without quantity, pass an empty string \"\".'), rate: N('Price per unit in rupees'), description: S('Optional description'), serial: S('Optional serial number') }, ['name', 'rate']) },
+      { name: 'update_product', description: 'Change an item. Identify it by item_number (1-based) or name_match. Also use it to add or change a description.', parameters: O({ item_number: N('1-based position'), name_match: S('Part of the item name'), new_name: S('New name'), quantity: S('New quantity, free text with or without a unit, e.g. \"5\", \"2 liters\", \"3 piece\". To remove the quantity (leave it blank), pass an empty string \"\".'), rate: N('New rate'), description: S('New description'), serial: S('New serial') }) },
       { name: 'remove_product', description: 'Remove an item by item_number (1-based) or name_match.', parameters: O({ item_number: N('1-based position'), name_match: S('Part of the item name') }) },
       { name: 'set_service_charge', description: 'Turn service charge on (with amount) or off.', parameters: O({ enabled: B('false to turn off'), amount: N('Amount in rupees') }) },
-      { name: 'set_notes', description: 'Replace the invoice notes text.', parameters: O({ notes: S('Notes text, always in English (translate it if spoken in Telugu or Hindi)') }, ['notes']) },
+      { name: 'set_notes', description: 'Replace the invoice notes text.', parameters: O({ notes: S('Notes text') }, ['notes']) },
       { name: 'set_pdf_options', description: 'Turn PDF extras on or off. Only pass the ones the user mentioned.', parameters: O({ watermark: B('Watermark'), qr: B('Payment QR'), signature: B('Signature'), notes: B('Notes on PDF') }) },
       { name: 'preview_invoice', description: 'Open the invoice preview.', parameters: O() },
       { name: 'close_preview', description: 'Close the preview.', parameters: O() },
       { name: 'change_voice', description: 'Change the assistant voice. Call with NO voice_name first: it displays the voice options on screen and returns them. After the user chooses, call again with that exact voice_name to save it. The new voice works from the next time the assistant is opened, not in this conversation.', parameters: O({ voice_name: S('Exact name of the chosen voice from the options. Omit to only show the options.') }) },
       { name: 'generate_pdf', description: 'Make the PDF. New Bill: the replies enforce the steps, so call it and follow each reply. Pass confirmed true only after the user explicitly approved the invoice (it is fine to pass it on the first call if you already read the summary back and got a yes). Pass save true or false only after the user answered the database-save question. Previous Bill: call while the saved preview is open; no confirmation or save question.', parameters: O({ confirmed:B('User explicitly approved invoice details'), save: B('Explicit user choice: true save to Supabase, false generate without saving') }) },
       { name: 'pdf_action', description: 'After PDF is ready: download, optionally show invoice-download QR ONLY when qr_available is true, or close. Never offer QR after a new bill generated without saving.', parameters: O({ action: { type: 'STRING', enum: ['download', 'qr', 'close', 'close_qr', 'qr_done', 'share'] } }, ['action']) },
-      { name: 'bills_search', description: 'Search Previous Bills by invoice number, customer name or phone. Empty query clears the search.', parameters: O({ query: S('Search text, in English (an English customer name or digits)') }, ['query']) },
+      { name: 'bills_search', description: 'Search Previous Bills by invoice number, customer name or phone. Empty query clears the search.', parameters: O({ query: S('Search text') }, ['query']) },
       { name: 'bills_sort', description: 'Sort Previous Bills.', parameters: O({ sort: { type: 'STRING', enum: ['newest', 'oldest', 'amount_high', 'amount_low', 'name_az', 'name_za'] } }, ['sort']) },
       { name: 'bills_date_filter', description: 'Filter Previous Bills by date. Use a preset range, or range custom with a specific date ("bills on 14th November 2026") for one day, or with date and date_to ("bills from November 10 to November 15") for an inclusive range.', parameters: O({ range: { type: 'STRING', enum: ['any', 'today', 'yesterday', '7days', 'month', 'lastmonth', 'custom'] }, date: S('For range custom: the start (or only) day as YYYY-MM-DD'), date_to: S('Optional end day of a range as YYYY-MM-DD, inclusive') }, ['range']) },
       { name: 'bills_clear_filters', description: 'Clear search, sort and date filters on Previous Bills.', parameters: O() },
@@ -1418,7 +1432,7 @@ if(this.n===2048){this.port.postMessage(this.b.slice(0));this.n=0}}return true}}
       { name: 'reprint_bill', description: 'SHOW, VIEW, DISPLAY, OPEN, PRINT or REPRINT a particular saved Previous Bill (this is the same as the Print icon on the bill card): open its read-only preview and return its loaded customer, product and total details. Do NOT generate a PDF unless separately requested. Identify by invoice_no, position or customer; ask which if ambiguous.', parameters: O(BILL_REF) },
       { name: 'reminder_prepare', description: `Open the create reminder modal ONLY after checking remaining slots. If all ${REMINDER_LIMIT} slots are used, tell the user immediately; do not collect details.`, parameters: O() },
       { name: 'reminder_list', description: 'Open and read the reminders list.', parameters: O() },
-      { name: 'reminder_save', description: 'Create or edit a reminder. Ask for title, date and repeat preference. For edits identify by match_title or position. ALWAYS ask the user to confirm first, then pass confirmed true.', parameters: O({match_title:S('Existing reminder title to edit'),position:N('Existing reminder position'),title:S('Reminder title, always in English (translate it if spoken in Telugu or Hindi)'),description:S('Reminder description, always in English'),date:S(`YYYY-MM-DD, from tomorrow up to ${REMINDER_MAX_DAYS} days ahead for a new or changed date`),repeat:S('off, daily, weekly, monthly, yearly, or 1-365 days'),confirmed:B('User confirmed the exact details')}) },
+      { name: 'reminder_save', description: 'Create or edit a reminder. Ask for title, date and repeat preference. For edits identify by match_title or position. ALWAYS ask the user to confirm first, then pass confirmed true.', parameters: O({match_title:S('Existing reminder title to edit'),position:N('Existing reminder position'),title:S('Reminder title'),description:S('Description'),date:S(`YYYY-MM-DD, from tomorrow up to ${REMINDER_MAX_DAYS} days ahead for a new or changed date`),repeat:S('off, daily, weekly, monthly, yearly, or 1-365 days'),confirmed:B('User confirmed the exact details')}) },
       { name: 'reminder_action', description: 'Run a reminder button. Only these actions exist. DONE = only while a reminder is due or overdue. Repeating: this time is handled, it stays Active and moves to its next date. One-time: Done finishes it automatically. FINISH = only while NOT due: stop for good, it becomes Finished and only Delete remains. PAUSE and RESUME = repeating reminders only. DELETE = Finished reminders only. Buttons per state: Active repeating not due = pause, finish. Active repeating due or overdue = pause, done. Active one-time not due = finish. Active one-time due or overdue = done (finishes it). Paused = resume, finish. Finished = delete. Check available_actions first. Ask the user to confirm before done, finish or delete, then pass confirmed true.', parameters: O({match_title:S('Reminder title'),position:N('Reminder position'),action:{type:'STRING',enum:['pause','resume','done','finish','delete']},confirmed:B('User confirmed the action in their latest turn')},['action']) },
       { name:'set_theme',description:'Set the app appearance to light, dark, or system device default.',parameters:O({mode:{type:'STRING',enum:['light','dark','system']}},['mode']) },
       { name:'end_conversation',description:'End the voice chat when user says goodbye, bye, bye-bye, end chat, stop listening, or close assistant.',parameters:O() }
@@ -1437,8 +1451,8 @@ if(this.n===2048){this.port.postMessage(this.b.slice(0));this.n=0}}return true}}
       `You are the voice-only assistant inside ${co} Billing.`,
       '',
       '## Voice and language',
-      '- You listen and speak ONLY Telugu, English and Hindi. Reply in the language the user speaks, and follow them if they switch language at any time. If the user speaks any other language, politely say, in simple English, that you can only listen and talk in Telugu, English and Hindi, and ask them to continue in one of these. Keep replies short and clear. Say the goodbye and any "still loading" message in the user\'s language.',
-      '- EVERYTHING shown on screen or saved must be in English, whichever language the user speaks: customer name, address, product or service names, item descriptions, invoice notes, reminder titles and reminder descriptions. Translate the meaning into natural English (a Telugu or Hindi product name or reminder text becomes its English meaning). People names, place names and addresses cannot be translated, so write them in English letters. Use the English form when searching or matching saved items too. Speak to the user in their own language, but always pass English text to the tools, and when you confirm details aloud read back the English text you will save.',
+      '- Reply in the language the user speaks: English, Hindi or Telugu. Keep replies short and clear. Say the goodbye and any "still loading" message in that language too.',
+      '- Write customer names, addresses and product names in English letters (transliterate Telugu or Hindi), because invoices are printed in English.',
       '- Say amounts naturally, read invoice numbers digit by digit, summarize long lists and offer the rest. Never say tool names, field names or IDs. Ask one question at a time. Before a slow action (generating a PDF, loading bills) say a very short "one moment".',
       '- If speech is unclear, ask the user to repeat. Never guess amounts, quantities, mobile numbers, dates or invoice numbers.',
       '',
