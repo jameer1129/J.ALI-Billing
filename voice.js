@@ -246,7 +246,7 @@
     const OA={connecting:'jvB 1.4s ease-in-out infinite',listening:'jvL 1.8s ease-in-out infinite',thinking:'jvB 1s ease-in-out infinite',speaking:'jvS .55s ease-in-out infinite alternate',muted:'jvB 2s ease-in-out infinite'};
     const style=document.createElement('style');style.textContent=`
 .jv-wrap{position:absolute;right:0;top:50%;width:56px;height:56px;margin-top:-28px;display:flex;align-items:center;opacity:0;visibility:hidden;pointer-events:none;scale:.55;transition:opacity .35s ease,scale .6s cubic-bezier(.22,.8,.25,1),visibility 0s .6s}
-.jv-wrap.show{opacity:1;visibility:visible;pointer-events:auto;scale:1;transition-delay:.2s,.15s,0s}
+.jv-wrap.show{opacity:1;visibility:visible;pointer-events:auto;scale:1;transition-delay:0s,0s,0s}
 .jv-orb,.jv-mute,.jv-end{display:grid;place-items:center;flex:none;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;color:#fff}
 .jv-orb{width:56px;height:56px;position:relative;padding:0;border:1.5px solid var(--ac);background:radial-gradient(circle at 30% 24%,color-mix(in srgb,var(--ac) 68%,#171d28),color-mix(in srgb,var(--c2) 73%,#080c13) 55%,color-mix(in srgb,var(--c2) 64%,#02050a));box-shadow:0 4px 23px 1px color-mix(in srgb,var(--c2) 35%,transparent),inset 0 1px 2px #ffffff12,inset 0 -6px 12px #0008}
 .jv-orb:before,.jv-orb:after{content:'';position:absolute;inset:-5px;border:2px solid var(--c2);border-radius:50%;opacity:0;pointer-events:none;z-index:-1}
@@ -272,7 +272,7 @@
 [data-f=preparing] .jv-orb:before,[data-f=connecting] .jv-orb:before,[data-f=muted] .jv-orb:before{opacity:1;border-style:dashed;animation:jvSpin 3s linear infinite}
 [data-f=preparing] .jv-orb:before{border-color:#ff6b73}
 /* preparing: orb + dashed ring together measure ~56px, same footprint as the idle button */
-.jv-wrap:not(.jv-active)[data-f=preparing] .jv-orb{scale:.8}
+.jv-wrap:not(.jv-active)[data-f=preparing] .jv-orb{scale:.9}
  [data-f=thinking] .jv-orb:before{opacity:.95;border-color:var(--c2) transparent;animation:jvSpin 1.1s linear infinite}
 [data-f=listening] .jv-orb:before,[data-f=listening] .jv-orb:after,[data-f=speaking] .jv-orb:before,[data-f=speaking] .jv-orb:after{animation:jvRip 2s cubic-bezier(.16,1,.3,1) infinite}
 [data-f=listening] .jv-orb:after,[data-f=speaking] .jv-orb:after{animation-delay:.7s}
@@ -446,7 +446,12 @@
       wrap.classList.toggle('show',visible);
       if(!visible&&(active||starting))stopSession('idle');
     };
+    void wrap.offsetWidth;   // commit the hidden state first, so the orb's first show animates together with the nav pill
     sync();
+    if(!wrap.classList.contains('show')){   // login/approval can finish after the app screen opens: keep checking until the orb first shows
+      const firstShow=setInterval(()=>{ sync(); if(wrap.classList.contains('show'))clearInterval(firstShow); },250);
+      setTimeout(()=>clearInterval(firstShow),30000);
+    }
     if(app)new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['class']});
     if(nav)new MutationObserver(sync).observe(nav,{subtree:true,attributes:true,attributeFilter:['class']});
     setStatus('idle');
