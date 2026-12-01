@@ -4,14 +4,14 @@
    Safe Activation Handoff
    ========================================================= */
 
-const CACHE_VERSION = "v2.0.4";
+const CACHE_VERSION = "v2.0.6";
 const CACHE_PREFIX = "j.ali-billing-";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const CLAIM_DELAY_MS = 2000;
 
 const STATIC_ASSETS = [
   "./index.html",
-  "./config.json",,
+  "./config.json",
   "./manifest.json",
   "./assets/icons/app-icon.png",
   "./assets/logo/logo.png",
@@ -178,7 +178,7 @@ self.addEventListener("notificationclick", (event) => {
 
       for (const client of windows) {
         if (client.url.startsWith(self.registration.scope)) {
-          await client.focus();
+          await client.focus().catch(() => {});
           client.postMessage({
             type: "OPEN_REMINDERS",
             ids: event.notification.data?.ids || [],

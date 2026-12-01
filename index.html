@@ -1190,6 +1190,8 @@ html.pop-open,body.pop-open{overflow:hidden!important;}
 .profile-avatar-modal .modal__header{justify-content:space-between;text-align:left;padding:18px 20px 12px;}
 .profile-avatar-modal .modal__header h3{font-size:17px;color:var(--text);}
 .profile-avatar-modal__close{width:34px;height:34px;border:0;border-radius:50%;background:var(--surface);color:var(--muted);font-size:16px;cursor:pointer;}
+#saveChoiceModalOverlay .modal__header{position:relative;}
+#btnCloseSaveChoice{position:absolute;top:12px;right:12px;}
 .profile-avatar-modal__body{align-items:center;padding:22px 20px 26px;gap:12px;}
 .profile-avatar-preview{width:190px;height:190px;max-width:65vw;max-height:65vw;border:4px solid var(--surface);box-shadow:0 0 0 1px var(--line);font-size:64px;}
 .profile-avatar-preview img{display:block;width:100%;height:100%;object-fit:cover;z-index:2;}
@@ -2846,7 +2848,6 @@ body.dark-theme .nav-tabs::before{background:rgba(82,120,216,.24);}
   gap:4px;padding:0 2px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
   -webkit-tap-highlight-color:transparent;transition:color .15s ease;
 }
-.nav-tab:hover{color:var(--primary-text);}
 .nav-tab.active .nav-tab__icon{color:var(--primary-text);}
 .nav-tab.active .nav-tab__label{color:var(--text);font-weight:700;}
 .nav-tab__icon{position:relative;display:inline-flex;align-items:center;justify-content:center;width:60px;max-width:100%;height:32px;transition:transform .18s ease;}
@@ -3880,6 +3881,7 @@ body.dark-theme .nav-tabs::before{background:rgba(82,120,216,.24);}
 <div class="modal-overlay modal--confirm hide" id="saveChoiceModalOverlay">
   <div class="modal">
     <div class="modal__header">
+      <button type="button" class="profile-avatar-modal__close" id="btnCloseSaveChoice" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
       <div class="confirm-icon confirm-icon--info"><i class="fa-solid fa-database"></i></div>
       <h3>Save Invoice?</h3>
     </div>
@@ -4721,6 +4723,7 @@ function cacheElements(){
   el.allUsersEmpty = document.getElementById('allUsersEmpty');
   el.allUsersList = document.getElementById('allUsersList');
   el.userInfoModalOverlay = document.getElementById('userInfoModalOverlay');
+  el.termsModalOverlay = document.getElementById('termsModalOverlay');
   el.userInfoAvatar = document.getElementById('userInfoAvatar');
   el.userInfoName = document.getElementById('userInfoName');
   el.userInfoId = document.getElementById('userInfoId');
@@ -5185,6 +5188,7 @@ function syncPopOpenState(){
   const shouldLock = modalOpen || datePickerOpen || drawerOpen || loaderOpen || cropOpen;
   document.documentElement.classList.toggle('pop-open', shouldLock);
   document.body.classList.toggle('pop-open', shouldLock);
+  syncBackGuard();
 }
 
 function showOverlay(overlay){
@@ -5846,6 +5850,7 @@ function showScreen(name){
   el.appScreen.classList.toggle('hide', name !== 'app');
   if (name !== 'app') window.JASVoice?.setAccess?.(false);
   el.offlineScreen.classList.toggle('hide', name !== 'offline');
+  syncBackGuard();
 }
 function showActionLoader(message = 'Please wait…'){
   el.bootLoader.querySelector('.boot-loader__label').textContent = message;
@@ -6788,7 +6793,6 @@ function enterApp(){
   showScreen('app');
   loadAi();
   scheduleHtml2PdfWarmup();
-  const savedView = getAppStorage().getItem(prefKeyFor('jas_last_view'));
   let openReminders = false;
   try {
     openReminders = sessionStorage.getItem('jas_open_reminders') === '1';
@@ -6798,7 +6802,7 @@ function enterApp(){
     openReminders = true;
     try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
   }
-  const initialView = openReminders ? 'reminders' : (savedView || 'newBill');
+  const initialView = openReminders ? 'reminders' : 'newBill';
   setDueReminderCount(0);
   switchView(initialView);
   refreshDueReminderCount();
@@ -7604,7 +7608,11 @@ function bindReminderEvents(){
   if ('serviceWorker' in navigator) {
     // Tapping a push notification asks an already-open window to show the Reminders tab.
     navigator.serviceWorker.addEventListener('message', (e) => {
-      if (e.data && e.data.type === 'OPEN_REMINDERS' && currentProfile) switchView('reminders');
+      if (e.data?.type !== 'OPEN_REMINDERS') return;
+      // App already showing -> switch now. Still loading / logging in -> remember it,
+      // enterApp() opens Reminders as soon as the app screen is ready.
+      if (currentProfile && !el.appScreen.classList.contains('hide')) switchView('reminders');
+      else { try { sessionStorage.setItem('jas_open_reminders', '1'); } catch (err) {} }
     });
   }
 }
@@ -7651,7 +7659,6 @@ function switchView(view){
   if (view === 'admin' && (!currentProfile || !['admin','super_admin'].includes(currentProfile.role))) {
     view = 'newBill';
   }
-  getAppStorage().setItem(prefKeyFor('jas_last_view'), view);
   const navOrder = Array.from(document.querySelectorAll('.nav-tab')).filter(t => !t.classList.contains('hide')).map(t => t.dataset.view);
   const fromIdx = navOrder.indexOf(navActiveView);
   const toIdx = navOrder.indexOf(view);
@@ -7680,16 +7687,13 @@ function switchView(view){
   }
   const leavingReminders = navActiveView === 'reminders' && view !== 'reminders';
   navActiveView = view;
+  syncBackGuard();
   updateReminderAlertDot();
   // Refresh the red dot only when leaving the Reminders tab.
   if (leavingReminders && currentSession) refreshDueReminderCount();
-  // enterApp() only calls initInvoiceMeta() when the *saved last view* is
-  // 'newBill'. If the app instead booted into Previous Bills (or Admin) as
-  // the remembered last view, the date input is never initialized, and it
-  // stays at its native empty default the first time the user switches to
-  // New Bill — showing the "Select date" placeholder despite there being no
-  // bad restore data at all. Only init when empty, so an existing draft's
-  // date is never overwritten.
+  // The app can boot straight into Reminders (push link), so the date input
+  // may not be initialised yet the first time New Bill is shown.
+  // Only init when empty, so an existing draft's date is never overwritten.
   if (view === 'newBill' && !el.invoiceDate.value) {
     initInvoiceMeta();
   }
@@ -10533,6 +10537,13 @@ function registerPwaServiceWorker(){
     .catch(() => {});
 }
 
+/* =========================================================
+   LAYERS — ONE place for Back button, Escape and backdrop click
+   getDismissibleOverlays() entry: [overlay, close, locked?]
+   locked() === true  -> user MUST press a button (hint toast only)
+   locked() === 'silent' -> ignore (loader)
+   ========================================================= */
+let closeTermsModal = () => {};
 function getDismissibleOverlays(){
   return [
     [el.productModalOverlay, closeProductModal],
@@ -10544,9 +10555,11 @@ function getDismissibleOverlays(){
     [el.resetModalOverlay, closeResetModal],
     [el.deleteBillModalOverlay, closeDeleteBillModal],
     [el.billDetailsModalOverlay, closeBillDetailsModal],
-    [el.logoutModalOverlay, () => pendingRecoveryConflict ? cancelRecoveryConflict() : closeLogoutConfirm()],
+    [el.logoutModalOverlay, closeLogoutConfirm, () => !!pendingRecoveryConflict],
     [el.expiredRecoveryModalOverlay, cancelExpiredRecovery],
     [el.pwaEntryModalOverlay, closePwaEntryModal],
+    [el.pwaUpdateModalOverlay, dismissPwaUpdateAsLater, () => true],
+    [el.restoreBillModalOverlay, closeRestoreBillModal, () => true],
     [el.changePasswordModalOverlay, closeChangePasswordModal],
     [el.themeModalOverlay, closeThemeModal],
     [el.feedbackModalOverlay, closeFeedbackModal],
@@ -10554,9 +10567,80 @@ function getDismissibleOverlays(){
     [el.saveChoiceModalOverlay, closeSaveChoiceModal],
     [el.pdfActionModalOverlay, closePdfActionModal],
     [el.invoiceQrModalOverlay, closeInvoiceQr],
-    [el.otpSendConfirmOverlay, () => el.btnCancelOtpSendConfirm.click()]
-  ];
+    [el.otpSendConfirmOverlay, () => el.btnCancelOtpSendConfirm.click()],
+    [el.userInfoModalOverlay, closeUserInfo],
+    [el.profileAvatarModalOverlay, closeProfileAvatarActions],
+    [el.termsModalOverlay, () => closeTermsModal()]
+  ].filter(([overlay]) => overlay);
 }
+// Top-most open layer = highest z-index (ties: the later one in the page).
+function getLayers(){
+  const crop = document.getElementById('profileAvatarCropOverlay');
+  const loader = el.bootLoader;
+  return [
+    ...getDismissibleOverlays().filter(([o]) => !o.classList.contains('hide') && !o.classList.contains('closing')),
+    [document.querySelector('.date-picker__overlay:not(.closing)'), () => _openDatePickerClose && _openDatePickerClose()],
+    [el.appDrawer?.classList.contains('open') && el.appDrawer, closeDrawer],
+    [crop && !crop.hidden && crop, closeProfileAvatarCropper],
+    [loader && !loader.classList.contains('hide') && !loader.classList.contains('boot-loader--startup') && loader, null, () => 'silent']
+  ].filter(([node]) => node);
+}
+function getTopLayer(){
+  const z = node => parseInt(getComputedStyle(node).zIndex, 10) || 0;
+  return getLayers().reduce((top, cur) =>
+    !top || z(cur[0]) > z(top[0]) || (z(cur[0]) === z(top[0]) && (top[0].compareDocumentPosition(cur[0]) & 4)) ? cur : top, null);
+}
+function dismissLayer([, close, locked]){
+  const lock = locked && locked();
+  if (!lock) close();
+  else if (lock !== 'silent') showToast('Please choose an option to continue.', 'warning');
+}
+function closeTopLayer(){
+  const top = getTopLayer();
+  if (top) dismissLayer(top);
+  return !!top;
+}
+/* Android Back button.
+   Order: 1) top-most popup  2) other tab -> New Bill  3) New Bill -> app closes.
+   One CloseWatcher per open popup (+1 while off the New Bill tab) (Chrome/Android:
+   works even for popups the app opened by itself, with no tap) exists ONLY while step 1 or 2 applies. Browsers without it use one
+   history entry instead (needs a prior tap). On a clean New Bill neither exists,
+   so step 3 is the browser's normal Back (closes the app). */
+let backWatchers = [];
+let backState = 0; // history fallback: 0 = no guard entry, 1 = pushed, 2 = removing it
+const isOffHomeTab = () => !el.appScreen.classList.contains('hide') && !!navActiveView && navActiveView !== 'newBill';
+function syncBackGuard(){
+  if (!el.appScreen) return;
+  const count = getLayers().length + (isOffHomeTab() ? 1 : 0);
+  const needed = count > 0;
+  if (window.CloseWatcher) {
+    // One watcher per layer: each Back press consumes exactly one, so the next
+    // press still has its own watcher (a watcher made inside a press is ignored).
+    while (backWatchers.length < count) {
+      try {
+        const w = new CloseWatcher();
+        w.onclose = () => { backWatchers = backWatchers.filter(x => x !== w); onBackPressed(); };
+        backWatchers.push(w);
+      } catch (e) { break; }
+    }
+    while (backWatchers.length > count) backWatchers.pop().destroy();
+    return;
+  }
+  if (needed && backState === 0) { history.pushState(1, ''); backState = 1; }
+  else if (!needed && backState === 1) { backState = 2; history.back(); }
+}
+function onBackPressed(){
+  if (!closeTopLayer() && isOffHomeTab()) switchView('newBill');
+  // Re-sync after the press has fully finished (a popup that stays open, like the
+  // "must choose" ones, needs its watcher back, and it can't be made mid-press).
+  setTimeout(syncBackGuard, 0);
+}
+window.addEventListener('popstate', () => {
+  if (backState === 2) { backState = 0; syncBackGuard(); return; }   // our own cleanup finished
+  if (backState !== 1) return;
+  backState = 0;                                                     // user pressed Back
+  onBackPressed();
+});
 function formatTitleCaseValue(value) {
   if (value == null) return '';
   return String(value)
@@ -10704,9 +10788,6 @@ function bindEvents(){
   el.drawerUserAvatar.addEventListener('click', toggleProfileAvatarActions);
   document.getElementById('drawerUserAvatarEdit').addEventListener('click', toggleProfileAvatarActions);
   document.getElementById('btnCloseProfileAvatarModal')?.addEventListener('click', closeProfileAvatarActions);
-  el.profileAvatarModalOverlay?.addEventListener('click', event => {
-    if (event.target === el.profileAvatarModalOverlay) closeProfileAvatarActions();
-  });
   el.btnUploadProfileAvatar.addEventListener('click', () => {
     closeProfileAvatarActions();
     el.profileAvatarInput.value = '';
@@ -10722,15 +10803,13 @@ function bindEvents(){
   document.getElementById('btnProfileAvatarZoomOut')?.addEventListener('click', () => profileAvatarCropper?.zoom(-0.1));
   document.getElementById('btnProfileAvatarRotate')?.addEventListener('click', () => profileAvatarCropper?.rotate(90));
   el.btnRemoveProfileAvatar.addEventListener('click', handleRemoveProfileAvatar);
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && el.profileAvatarModalOverlay && !el.profileAvatarModalOverlay.classList.contains('hide')) closeProfileAvatarActions();
-  });
   el.btnDrawerOpen.addEventListener('click', openDrawer);
   el.btnDrawerClose.addEventListener('click', closeDrawer);
   el.drawerBackdrop.addEventListener('click', closeDrawer);
   el.drawerLogout.addEventListener('click', () => { closeDrawer(); openLogoutConfirm(); });
   el.drawerFeedback.addEventListener('click', () => { closeDrawer(); openFeedbackModal(); });
   el.btnCancelFeedback.addEventListener('click', closeFeedbackModal);
+  document.getElementById('btnCloseSaveChoice')?.addEventListener('click', closeSaveChoiceModal);
   el.btnSendFeedback.addEventListener('click', handleSendFeedback);
   el.btnFeedbackThanksClose.addEventListener('click', closeFeedbackThanks);
   el.feedbackText.addEventListener('input', () => {
@@ -11291,8 +11370,8 @@ function bindEvents(){
     btn.innerHTML = isHidden ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
     btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
   });
-  getDismissibleOverlays().forEach(([overlay, close]) => {
-    overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
+  getDismissibleOverlays().forEach(layer => {
+    layer[0].addEventListener('click', e => { if (e.target === layer[0]) dismissLayer(layer); });
   });
   window.addEventListener('resize', () => { if(!el.previewModalOverlay.classList.contains('hide')) handlePreviewLayoutScaling(); });
   [el.customerName, el.prodName, el.prodQty, el.prodRate, el.changePwCurrent, el.changePwNew, el.changePwConfirm].forEach(input => {
@@ -11300,12 +11379,9 @@ function bindEvents(){
   });
   document.addEventListener('keydown', e => {
     if(e.key === 'Escape'){
-      getDismissibleOverlays().forEach(([overlay, close]) => {
-        if(!overlay.classList.contains('hide')) close();
-      });
-      closeDrawer();
-      closeAllActionMenus();
-      if (_openDatePickerClose) _openDatePickerClose();
+      e.preventDefault();
+      if (document.querySelector('.actions-popup')) closeAllActionMenus();
+      else closeTopLayer();
     }
     if(e.key === 'Enter') {
       const active = document.activeElement;
@@ -11760,10 +11836,7 @@ function loadAi() {
     if (checkbox) checkbox.checked = true;
     close();
   });
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !overlay.classList.contains('hide')) close();
-  });
+  closeTermsModal = close;   // Back / Esc / backdrop handled by the layer manager
 })();
 </script>
 </body>
